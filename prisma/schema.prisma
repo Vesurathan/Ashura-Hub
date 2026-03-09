@@ -1,0 +1,89 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipStatus {
+  FREE
+  PAID
+  EXPIRED
+}
+
+enum ProjectCategory {
+  WEB_APP
+  MOBILE_APP
+}
+
+enum PurchaseStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id                String           @id @default(cuid())
+  email             String           @unique
+  password          String
+  name              String?
+  accessCode        String?          @unique
+  accessCodeExpiry  DateTime?
+  membershipStatus  MembershipStatus @default(FREE)
+  membershipExpiry  DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  
+  projects          Project[]
+  memberships       Membership[]
+  purchases         Purchase[]
+}
+
+model Project {
+  id              String          @id @default(cuid())
+  title           String
+  description     String          @db.Text
+  category        ProjectCategory
+  price           Float
+  codeFilesUrl    String?         // S3 URL for code files
+  imagesUrls      String[]        // Array of S3 URLs for images
+  specifications  Json?           // Project specifications as JSON
+  isActive        Boolean         @default(true)
+  developerId     String
+  developer       User            @relation(fields: [developerId], references: [id], onDelete: Cascade)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  purchases       Purchase[]
+}
+
+model Membership {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planType    String          // e.g., "monthly", "yearly"
+  startDate   DateTime
+  endDate     DateTime
+  paymentId   String?
+  status      String          @default("active") // active, cancelled, expired
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Purchase {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  buyerId     String
+  buyer       User            @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  amount      Float
+  commission  Float           @default(0) // Commission amount (10% after 3 free projects)
+  status      PurchaseStatus  @default(PENDING)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
